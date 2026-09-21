@@ -69,9 +69,15 @@ function toMatchSchema<TOutput>(
   }
 }
 
-function formatIssues(issues: readonly StandardSchemaV1.Issue[]): string {
+function formatIssues(issues: unknown): string {
+  // Fail closed: truthy non-array `issues` still means mismatch, but must not
+  // crash while building the matcher message (e.g. `issues: "error"`).
+  if (!Array.isArray(issues)) {
+    return `  - ${String(issues)}`
+  }
+
   return issues
-    .map((issue) => {
+    .map((issue: StandardSchemaV1.Issue) => {
       const pathKeys = issue.path?.map((p) =>
         typeof p === "object" ? p.key : p
       )
