@@ -1,4 +1,5 @@
 import { type } from "arktype"
+import type { StandardSchemaV1 } from "standard-parse"
 import * as v from "valibot"
 import { describe, expect, expectTypeOf, it } from "vitest"
 import { z as zodV4 } from "zod"
@@ -70,3 +71,27 @@ describe.each(Object.entries(schemaLibraries))(
     })
   }
 )
+
+describe("toMatchSchema edge cases", () => {
+  it("fails without throwing when issues is a truthy non-array", () => {
+    const schema = {
+      "~standard": {
+        version: 1,
+        vendor: "test",
+        validate: () => ({ issues: "error" })
+      }
+    } as unknown as StandardSchemaV1
+
+    let thrown: unknown
+    try {
+      expect({}).toMatchSchema(schema)
+    } catch (error) {
+      thrown = error
+    }
+
+    expect(thrown).toBeInstanceOf(Error)
+    expect(String(thrown)).toMatch(/to match schema/)
+    expect(String(thrown)).toMatch(/error/)
+    expect(String(thrown)).not.toMatch(/map is not a function/)
+  })
+})
