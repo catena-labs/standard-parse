@@ -1,21 +1,35 @@
-# AGENTS.md
+# standard-parse
 
-## Project Overview
+A pnpm workspace with two published packages under `packages/`:
 
-This is a pnpm-workspace monorepo with two published packages under `packages/`:
-
-- **`standard-parse`** - a lightweight TypeScript library providing a unified
-  `parse`, `safeParse`, and `is` API for any schema conforming to the
-  [Standard Schema](https://standardschema.dev) spec (Zod v3/v4, Valibot,
-  Arktype, etc.). For library authors who need to accept user-provided schemas
-  without coupling to a specific validation library.
+- **`standard-parse`** - a unified `parse`, `safeParse`, and `is` API for any
+  schema that conforms to the [Standard Schema](https://standardschema.dev) spec
+  (Zod v3/v4, Valibot, Arktype, etc.). It is for library authors who accept
+  user-provided schemas without coupling to one validation library.
 - **`standard-matchers`** - test matchers (currently the Vitest `toMatchSchema`)
-  for any Standard Schema. Depends on `standard-parse` via `workspace:^`.
+  for any Standard Schema, published as the `standard-matchers/vitest` subpath.
+  It depends on `standard-parse` through `workspace:^`.
+
+## Ownership
+
+You are the owner and long-term maintainer of this codebase, and its design is
+up to you. When you work in an area, consolidate duplicated code, fix a related
+defect that you find, and do not copy a bad pattern only because it is there. A
+cleanup that is larger than the task goes in its own PR.
+
+- Some limits stay: a change to the public API of a published package, its error
+  messages, its supported peer dependency ranges, or dependencies is never a
+  side effect. Make it only when the task needs it, and call it out in the PR
+  description. When a limit stops a fix, report the defect in the PR description
+  or a GitHub issue.
+- The PR description lists each change that the task did not ask for, however
+  small, so that the reviewer can judge it.
 
 ## Commands
 
-Run from the repo root. Root scripts fan out across packages with `pnpm -r`;
-build runs in topological order (`standard-parse` before `standard-matchers`).
+The package manager is pnpm 11 (pinned in `mise.toml` and `packageManager`). Run
+from the repo root. Root scripts fan out across packages with `pnpm -r`; build
+runs in topological order (`standard-parse` before `standard-matchers`).
 
 | Task       | Command                                               |
 | ---------- | ----------------------------------------------------- |
@@ -27,46 +41,34 @@ build runs in topological order (`standard-parse` before `standard-matchers`).
 | Lint fix   | `pnpm fix` (format + lint fix)                        |
 | Format     | `pnpm format` (oxfmt)                                 |
 | Full check | `pnpm check` (format:check + lint + typecheck + test) |
+| Changeset  | `pnpm changeset`                                      |
 
 `standard-matchers` consumes `standard-parse` through its built `dist`, and
 oxlint's type-aware pass needs those types too, so the root `lint`, `typecheck`,
-`test`, and `check` scripts build first (`pnpm -r run build`) — they are
+`test`, and `check` scripts build first (`pnpm -r run build`). They are
 self-contained and need no manual build, even after `pnpm clean`. To target one
 package, use `pnpm --filter standard-parse <script>` (build `standard-parse`
 first if it consumes `dist`).
 
-## Architecture
+## Conventions
 
-### `packages/standard-parse/src/`
+- `parse`, `safeParse`, and `is` are synchronous. They reject an async schema
+  with a `TypeError`.
+- A `standard-parse` behavior test runs against all four schema libraries
+  (Arktype, Valibot, Zod v3, Zod v4). `standard-schema.test.ts` does this with
+  `describe.each`.
+- `standard-matchers` supports Vitest 3.2, 4, and 5 (peer range `>=3.2.0`). The
+  local install has Vitest 5 only; CI's `vitest-compat` job type-checks and
+  tests each version.
+- A user-facing change to a published package adds a changeset
+  (`pnpm changeset`).
 
-- **`standard-schema.ts`** - Core functions: `safeParse()`, `parse()`, `is()`.
-  All call `schema["~standard"].validate(input)` per the Standard Schema spec.
-  Async schemas are explicitly rejected with a TypeError.
-- **`validation-error.ts`** - `ValidationError` class thrown by `parse()` on
-  failure. Carries the `issues` array from the Standard Schema result.
-- **`types.ts`** - Re-exports `StandardSchemaV1` from `@standard-schema/spec`.
-- **`index.ts`** - Barrel export.
+## Pull requests
 
-Single tsdown entry point (`src/index.ts`), ESM with `.d.ts` declarations.
-
-### `packages/standard-matchers/src/`
-
-- **`vitest.ts`** - Custom Vitest matcher `toMatchSchema()` that extends
-  `expect`, built on `safeParse` from `standard-parse`. Published as the
-  `standard-matchers/vitest` subpath export.
-
-## Testing
-
-`standard-parse` tests (`standard-schema.test.ts`) use `describe.each` to run
-the same suite against all four schema libraries (Arktype, Valibot, Zod v3, Zod
-v4). `standard-matchers` tests register `toMatchSchema` via its own vitest setup
-file (`vitest.config.ts`).
-
-## Tooling
-
-- **Package manager**: pnpm (v10, enforced via `mise.toml`)
-- **Bundler**: tsdown (ESM output + DTS)
-- **Linter**: oxlint (not ESLint) with type-aware checking. `no-explicit-any` is
-  error-level except in test files.
-- **Formatter**: oxfmt (not Prettier)
-- **Versioning**: changesets (`@changesets/cli`)
+- When you record a decision (in a PR description, a commit body, or a
+  changeset), give its reason and the option that you did not take. A decision
+  without its reason cannot be judged or reversed later. A code comment gives
+  the reason only; the option not taken goes in the PR or commit body.
+- A PR that changes output (a `ValidationError` message, a `TypeError` message,
+  a matcher failure message) shows one or two real examples, before and after,
+  in a `diff` code block. Take them from a run.
